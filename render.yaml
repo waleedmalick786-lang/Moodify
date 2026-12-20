@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: moodify-backend
+    runtime: node
+    rootDir: moodify-backend
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: HUGGINGFACE_VIT_MODEL
+        value: trpakov/vit-face-expression
+      - key: AUDIO_STORAGE_PATH
+        value: ./storage/audio
