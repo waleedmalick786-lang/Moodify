@@ -1,0 +1,1 @@
+# Keeps empty assets/models directory tracked so pubspec.yaml's asset entry validates cleanly in CI.
