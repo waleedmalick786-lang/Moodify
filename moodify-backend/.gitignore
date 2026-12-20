@@ -1,4 +1,9 @@
 .env
+.env.*
+!.env.example
+neon-new.env*
+new.env*
+.neon
 node_modules/
 dist/
 storage/

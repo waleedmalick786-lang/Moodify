@@ -2,6 +2,9 @@
 **/.env
 **/.env.*
 !**/.env.example
+**/new.env*
+**/neon-new.env*
+**/.neon
 **/key.properties
 **/local.properties
 **/*.jks

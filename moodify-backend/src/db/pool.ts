@@ -1,3 +1,4 @@
+import { attachDatabasePool } from '@vercel/functions';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { env } from '../config/env';
 
@@ -7,11 +8,15 @@ const isLocalDb =
 
 export const pool = new Pool({
   connectionString: env.databaseUrl,
-  max: 15,
+  max: env.isVercel ? 5 : 15,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 15000,
   ssl: isLocalDb ? undefined : { rejectUnauthorized: false },
 });
+
+if (env.isVercel) {
+  attachDatabasePool(pool);
+}
 
 pool.on('error', (err) => {
   console.error('[PostgreSQL Pool Error]', err.message);

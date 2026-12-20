@@ -87,13 +87,23 @@ export class VitService {
   private async getClassifier(): Promise<ClassificationPipeline> {
     if (!this.classifierPromise) {
       this.classifierPromise = (async () => {
-        const { pipeline } = await import('@huggingface/transformers');
+        if (env.hfCacheDir && !process.env.HF_HOME) {
+          process.env.HF_HOME = env.hfCacheDir;
+        }
+        const { pipeline, env: hfEnv } =
+          await import('@huggingface/transformers');
+        if (env.hfCacheDir) {
+          hfEnv.cacheDir = env.hfCacheDir;
+        }
         const pipe = await pipeline(
           'image-classification',
           env.huggingfaceVitModel,
         );
         return pipe as unknown as ClassificationPipeline;
-      })();
+      })().catch((err) => {
+        this.classifierPromise = null;
+        throw err;
+      });
     }
     return this.classifierPromise;
   }

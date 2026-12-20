@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import request from 'supertest';
 import { createApp } from '../src/app';
+import vercelEntryApp from '../src/index';
 import { env } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { pool, query } from '../src/db/pool';
@@ -983,6 +984,49 @@ describe('Moodify Express + PostgreSQL API Integration Tests', () => {
 
       ytSpy.mockRestore();
       arcSpy.mockRestore();
+    });
+
+    it('exports Express default app via src/index.ts and resolves /tmp paths on Vercel without breaking local defaults', async () => {
+      const health = await request(vercelEntryApp).get('/api/health');
+      expect(health.status).toBe(200);
+      expect(health.body.data.database).toBe('connected');
+
+      const moods = await request(vercelEntryApp).get('/api/moods');
+      expect(moods.status).toBe(200);
+      expect(moods.body.data.moods).toHaveLength(6);
+
+      const prevVercel = process.env.VERCEL;
+      const prevAudio = process.env.AUDIO_STORAGE_PATH;
+      const prevHfCache = process.env.HF_CACHE_DIR;
+
+      try {
+        expect(env.isVercel).toBe(false);
+        expect(env.hfCacheDir).toBe('');
+
+        process.env.VERCEL = '1';
+        delete process.env.AUDIO_STORAGE_PATH;
+        delete process.env.HF_CACHE_DIR;
+
+        jest.isolateModules(() => {
+          jest.doMock('dotenv', () => ({
+            default: { config: jest.fn() },
+            config: jest.fn(),
+          }));
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          const { env: vercelEnv } = require('../src/config/env');
+          expect(vercelEnv.isVercel).toBe(true);
+          expect(vercelEnv.audioStoragePath).toBe('/tmp/moodify-audio');
+          expect(vercelEnv.hfCacheDir).toBe('/tmp/hf-cache');
+        });
+      } finally {
+        jest.dontMock('dotenv');
+        if (prevVercel === undefined) delete process.env.VERCEL;
+        else process.env.VERCEL = prevVercel;
+        if (prevAudio === undefined) delete process.env.AUDIO_STORAGE_PATH;
+        else process.env.AUDIO_STORAGE_PATH = prevAudio;
+        if (prevHfCache === undefined) delete process.env.HF_CACHE_DIR;
+        else process.env.HF_CACHE_DIR = prevHfCache;
+      }
     });
   });
 });
