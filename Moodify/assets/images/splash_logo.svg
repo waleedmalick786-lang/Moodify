@@ -1,0 +1,32 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="244" height="244" viewBox="0 0 244 244" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Logo">
+<g id="Ring" filter="url(#filter0_d_0_5)">
+<circle cx="122" cy="122" r="86.5" fill="#160B2C" stroke-width="7" stroke="url(#paint0_linear_0_5)"/>
+</g>
+<g id="icon/phead">
+<path id="Vector" d="M73.25 129.833V119C73.25 106.071 78.3861 93.6709 87.5285 84.5285C96.6709 75.3861 109.071 70.25 122 70.25C134.929 70.25 147.329 75.3861 156.471 84.5285C165.614 93.6709 170.75 106.071 170.75 119V129.833" stroke-width="8.66667" stroke-linecap="round" stroke-linejoin="round" stroke="#FF7A12"/>
+<path id="Vector_2" d="M170.75 135.25C170.75 138.123 169.609 140.879 167.577 142.91C165.545 144.942 162.79 146.083 159.917 146.083H154.5V113.583H159.917C162.79 113.583 165.545 114.725 167.577 116.756C169.609 118.788 170.75 121.543 170.75 124.417V135.25ZM73.25 135.25C73.25 138.123 74.3914 140.879 76.423 142.91C78.4547 144.942 81.2102 146.083 84.0833 146.083H89.5V113.583H84.0833C81.2102 113.583 78.4547 114.725 76.423 116.756C74.3914 118.788 73.25 121.543 73.25 124.417V135.25Z" stroke-width="8.66667" stroke-linecap="round" stroke-linejoin="round" stroke="#FF7A12"/>
+</g>
+<rect id="Wave Bar" x="100" y="123" width="4" height="14" rx="2" fill="#FF9B2F"/>
+<rect id="Wave Bar_2" x="110" y="117" width="4" height="26" rx="2" fill="white"/>
+<rect id="Wave Bar_3" x="120" y="111" width="4" height="38" rx="2" fill="#FF9B2F"/>
+<rect id="Wave Bar_4" x="130" y="119" width="4" height="22" rx="2" fill="white"/>
+<rect id="Wave Bar_5" x="140" y="124" width="4" height="12" rx="2" fill="#FF9B2F"/>
+</g>
+<defs>
+<filter id="filter0_d_0_5" x="0" y="0" width="244" height="244" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feMorphology radius="2" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_0_5"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="15"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.4 0 0 0 0 0 0 0 0 0.6 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_5"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_5" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_5" x1="44.8571" y1="44.8571" x2="173.429" y2="173.429" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FF7A12"/>
+<stop offset="1" stop-color="#8B4DFF"/>
+</linearGradient>
+</defs>
+</svg>

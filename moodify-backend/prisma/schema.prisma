@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmotionType {
+  Happy
+  Sad
+  Angry
+  Relaxed
+  Neutral
+  Surprise
+}
+
+enum DetectionType {
+  AI_DETECTED
+  MANUAL
+}
+
+model User {
+  id               String             @id @default(uuid())
+  name             String
+  email            String             @unique
+  passwordHash     String             @map("password_hash")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  favorites        Favorite[]
+  playlists        Playlist[]
+  emotionHistory   EmotionHistory[]
+  listeningHistory ListeningHistory[]
+  libraryItems     UserLibrary[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model Song {
+  id               String             @id @default(uuid())
+  provider         String             @default("audius")
+  providerTrackId  String             @map("provider_track_id")
+  youtubeVideoId   String?            @unique @map("youtube_video_id")
+  watchUrl         String?            @map("watch_url")
+  title            String
+  artist           String
+  artworkUrl       String?            @map("artwork_url")
+  duration         Int                @default(0)
+  genre            String?
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  favorites        Favorite[]
+  playlistSongs    PlaylistSong[]
+  listeningHistory ListeningHistory[]
+  libraryItems     UserLibrary[]
+
+  @@unique([provider, providerTrackId])
+  @@index([providerTrackId])
+  @@map("songs")
+}
+
+model UserLibrary {
+  id           String   @id @default(uuid()) @map("library_id")
+  userId       String   @map("user_id")
+  songId       String   @map("song_id")
+  moodCategory String   @map("mood_category")
+  audioPath    String?  @map("audio_path")
+  downloadedAt DateTime @default(now()) @map("downloaded_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, songId])
+  @@index([userId, moodCategory])
+  @@map("user_library")
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  songId    String   @map("song_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, songId])
+  @@index([userId, createdAt])
+  @@map("favorites")
+}
+
+model Playlist {
+  id        String         @id @default(uuid())
+  userId    String         @map("user_id")
+  name      String
+  coverUrl  String?        @map("cover_url")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  songs PlaylistSong[]
+
+  @@index([userId])
+  @@map("playlists")
+}
+
+model PlaylistSong {
+  id         String   @id @default(uuid())
+  playlistId String   @map("playlist_id")
+  songId     String   @map("song_id")
+  position   Int      @default(0)
+  addedAt    DateTime @default(now()) @map("added_at")
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  song     Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, songId])
+  @@index([playlistId, position])
+  @@map("playlist_songs")
+}
+
+model EmotionHistory {
+  id            String        @id @default(uuid())
+  userId        String        @map("user_id")
+  emotion       EmotionType
+  confidence    Float?
+  detectionType DetectionType @map("detection_type")
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("emotion_history")
+}
+
+model ListeningHistory {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  songId         String   @map("song_id")
+  playedAt       DateTime @default(now()) @map("played_at")
+  durationPlayed Int      @default(0) @map("duration_played")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@index([userId, playedAt])
+  @@map("listening_history")
+}
+
+model Mood {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String
+  genres      String[]
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("moods")
+}
