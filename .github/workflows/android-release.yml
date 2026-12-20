@@ -1,0 +1,219 @@
+name: MOODIFY Android Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Optional Backend API Base URL (e.g. https://api.example.com/api). Leave blank to use repo variable or emulator default.'
+        required: false
+        default: ''
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - 'Moodify/**'
+      - '.github/workflows/android-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-release-apk:
+    name: Build Signed MOODIFY Release APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: Moodify
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter 3.50.3 (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Verify Flutter & Dart versions
+        run: flutter --version
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Run Flutter analyzer
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Verify MOODIFY launcher icon assets and Android manifest
+        run: |
+          required_files=(
+            "assets/images/app_icon.png"
+            "assets/images/app_icon_foreground.png"
+            "assets/images/app_icon_background.png"
+            "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
+            "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+            "android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png"
+          )
+          for f in "${required_files[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing required launcher icon asset: $f"
+              exit 1
+            fi
+          done
+          grep -q 'android:icon="@mipmap/ic_launcher"' android/app/src/main/AndroidManifest.xml
+          grep -q 'applicationId = "com.example.moodify"' android/app/build.gradle.kts
+          echo "Verified MOODIFY launcher icon assets, manifest reference, and applicationId com.example.moodify."
+
+      - name: Validate release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          missing=()
+          [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] && missing+=("ANDROID_KEYSTORE_BASE64")
+          [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] && missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -z "${ANDROID_KEY_PASSWORD:-}" ] && missing+=("ANDROID_KEY_PASSWORD")
+          [ -z "${ANDROID_KEY_ALIAS:-}" ] && missing+=("ANDROID_KEY_ALIAS")
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required GitHub Release Signing Secrets: ${missing[*]}"
+            {
+              echo "### Release Signing Secrets Required"
+              echo ""
+              echo "Build stopped intentionally before compiling so Gradle does not fall back to a debug signature."
+              echo ""
+              echo "Add these repository secrets under **Settings -> Secrets and variables -> Actions**:"
+              for s in "${missing[@]}"; do
+                echo "- \`$s\`"
+              done
+              echo ""
+              echo "After adding the secrets, click **Run workflow** on \`MOODIFY Android Release APK\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "All required Android release signing secrets are configured."
+
+      - name: Configure Android release signing files
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > android/app/moodify-release.jks
+          if [ ! -s android/app/moodify-release.jks ]; then
+            echo "::error::Decoded keystore file android/app/moodify-release.jks is empty."
+            exit 1
+          fi
+          {
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=moodify-release.jks\n'
+          } > android/key.properties
+          echo "Release keystore and key.properties prepared cleanly (credentials masked)."
+
+      - name: Build signed Android release APK
+        env:
+          INPUT_API_URL: ${{ github.event.inputs.api_base_url }}
+          VAR_API_URL: ${{ vars.API_BASE_URL }}
+          SECRET_API_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          API_URL="${INPUT_API_URL:-}"
+          if [ -z "$API_URL" ]; then
+            API_URL="${VAR_API_URL:-}"
+          fi
+          if [ -z "$API_URL" ]; then
+            API_URL="${SECRET_API_URL:-}"
+          fi
+          API_URL="$(printf '%s' "$API_URL" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+
+          if [ -z "$API_URL" ]; then
+            echo "::warning::API_BASE_URL is not configured. Release APK will default to http://10.0.2.2:3000/api (Android emulator only unless changed in Settings on device)."
+            flutter build apk --release
+          else
+            if echo "$API_URL" | grep -Eq 'localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.|10\.[0-9]+\.|172\.(1[6-9]|2[0-9]|3[0-1])\.'; then
+              echo "::warning::API_BASE_URL points to localhost or a private LAN IP. Users outside that local network will not be able to connect unless changed in Settings."
+            fi
+            flutter build apk --release "--dart-define=API_BASE_URL=${API_URL}"
+          fi
+
+      - name: Verify APK output, signing certificate, package ID, and launcher icon
+        run: |
+          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Release APK was not generated at $APK_PATH"
+            exit 1
+          fi
+
+          APK_BYTES=$(stat -c%s "$APK_PATH")
+          APK_MB=$(awk "BEGIN {printf \"%.2f\", $APK_BYTES/1048576}")
+          echo "APK Path: $APK_PATH"
+          echo "APK Size: ${APK_BYTES} bytes (${APK_MB} MB)"
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -maxdepth 2 -name "apksigner" | sort -V | tail -n 1 || true)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $SDK_ROOT/build-tools"
+            exit 1
+          fi
+
+          SIGNER_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK_PATH")
+          echo "$SIGNER_OUTPUT"
+          if echo "$SIGNER_OUTPUT" | grep -q "CN=Android Debug"; then
+            echo "::error::APK is signed with Android Debug key instead of MOODIFY release keystore!"
+            exit 1
+          fi
+
+          AAPT2=$(find "$SDK_ROOT/build-tools" -maxdepth 2 -name "aapt2" | sort -V | tail -n 1 || true)
+          if [ -n "$AAPT2" ]; then
+            BADGING=$("$AAPT2" dump badging "$APK_PATH")
+            echo "$BADGING" | grep -E "^(package:|application:)"
+            echo "$BADGING" | grep -q "package: name='com.example.moodify'"
+            echo "$BADGING" | grep -q "application: label='Moodify' icon="
+          fi
+
+          mkdir -p dist-apk
+          cp "$APK_PATH" dist-apk/MOODIFY-Android-Release.apk
+
+          {
+            echo "### MOODIFY Release APK Build Summary"
+            echo ""
+            echo "- **Artifact Name:** \`MOODIFY-Android-Release\`"
+            echo "- **Package ID:** \`com.example.moodify\`"
+            echo "- **APK Size:** ${APK_BYTES} bytes (${APK_MB} MB)"
+            echo "- **Signing:** Verified non-debug release certificate via \`apksigner\`"
+            echo "- **Launcher Icon:** Verified bundled MOODIFY launcher icon"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload MOODIFY Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOODIFY-Android-Release
+          path: Moodify/dist-apk/MOODIFY-Android-Release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up sensitive signing files
+        if: always()
+        run: |
+          rm -f android/key.properties android/app/moodify-release.jks
